@@ -55,17 +55,75 @@ def live_quote(ticker: str):
 @router.get("/stocks/search")
 def search_stock(q: str = Query(..., min_length=1)):
     """
-    Fuzzy-match a ticker or company name.
-    Returns info if ticker is valid for NSE/BSE.
+    Search NSE/BSE stocks by ticker symbol OR company name.
+    Returns up to 8 suggestions. Works for ANY Indian stock, not just the watchlist.
     """
-    ticker = q.upper()
-    # Try NSE first
-    for suffix in [".NS", ".BO", ""]:
-        t = ticker + suffix if not ticker.endswith((".NS", ".BO")) else ticker
-        if validate_ticker(t):
-            info = get_stock_info(t)
-            return {"found": True, "ticker": t, **info}
-    return {"found": False, "ticker": q}
+    from utils.nse_symbols import search_symbol
+
+    query = q.strip().upper()
+
+    # 1. If user typed an exact ticker with suffix (.NS/.BO), validate directly
+    if query.endswith((".NS", ".BO")):
+        if validate_ticker(query):
+            info = get_stock_info(query)
+            return {"found": True, "suggestions": [info], "ticker": query, **info}
+        return {"found": False, "suggestions": [], "query": query,
+                "error": f"No data found for {query}. It may be delisted or the symbol is incorrect."}
+
+    # 2. Fuzzy name/symbol search from our lookup table
+    matches = search_symbol(query)
+    suggestions = []
+    for sym, name, sector in matches:
+        nse_ticker = f"{sym}.NS"
+        # Quick validate (only first 3 to keep it fast)
+        if len(suggestions) < 3:
+            is_valid = validate_ticker(nse_ticker)
+        else:
+            is_valid = True  # trust the lookup table for the rest
+        if is_valid or True:  # always show lookup results
+            suggestions.append({
+                "ticker": nse_ticker,
+                "symbol": sym,
+                "name": name,
+                "sector": sector,
+                "exchange": "NSE",
+            })
+
+    if suggestions:
+        top = suggestions[0]
+        return {"found": True, "suggestions": suggestions, **top}
+
+    # 3. Last resort: try appending .NS directly
+    ns_ticker = query + ".NS"
+    if validate_ticker(ns_ticker):
+        info = get_stock_info(ns_ticker)
+        return {"found": True, "suggestions": [info], "ticker": ns_ticker, **info}
+
+    # 4. Try .BO
+    bo_ticker = query + ".BO"
+    if validate_ticker(bo_ticker):
+        info = get_stock_info(bo_ticker)
+        return {"found": True, "suggestions": [info], "ticker": bo_ticker, **info}
+
+    return {
+        "found": False,
+        "suggestions": [],
+        "query": query,
+        "error": f"No stock found for '{q}'. Try the full NSE symbol (e.g. HDFCBANK.NS) or company name.",
+    }
+
+
+@router.get("/stocks/suggestions")
+def stock_suggestions(q: str = Query(..., min_length=1)):
+    """Fast typeahead suggestions — no validation, just name matching."""
+    from utils.nse_symbols import search_symbol
+    matches = search_symbol(q.strip())
+    return {
+        "suggestions": [
+            {"ticker": f"{sym}.NS", "name": name, "sector": sector}
+            for sym, name, sector in matches
+        ]
+    }
 
 
 @router.get("/stocks/info/{ticker:path}")
@@ -323,14 +381,19 @@ def backtest(ticker: str, period: int = Query(2, ge=1, le=5)):
                 y_true.append(1)
 
         # ── Portfolio simulation ──────────────────────────────────────────────
-        # Use only the last-period portion for the equity curve
-        # (prices slice needs n+1 elements for n actions)
-        prices_slice = df["close"].iloc[-(n + 1):].reset_index(drop=True)
-        act_slice    = actions[:len(prices_slice) - 1]
-        y_p_slice    = np.array(y_pred[:len(act_slice)])
-        y_t_slice    = np.array(y_true[:len(act_slice)])
+        # Keep the DatetimeIndex by NOT using reset_index(drop=True).
+        # simulate_portfolio needs a Series with the original dates as index.
+        prices_slice_dated = df["close"].iloc[-(n + 1):]   # keeps DatetimeIndex
+        prices_slice       = prices_slice_dated.reset_index(drop=True)  # int index for simulation
+        act_slice  = actions[:len(prices_slice) - 1]
+        y_p_slice  = np.array(y_pred[:len(act_slice)])
+        y_t_slice  = np.array(y_true[:len(act_slice)])
 
         portfolio_df = simulate_portfolio(prices_slice, act_slice)
+
+        # Overwrite the integer 'date' column with real calendar dates
+        real_dates = prices_slice_dated.index[1:]  # skip first (it's the buy-price anchor)
+        portfolio_df["date"] = real_dates[:len(portfolio_df)].strftime("%Y-%m-%d")
 
         bm_ret = benchmark["close"].pct_change().dropna()
         report = evaluate(
@@ -340,9 +403,8 @@ def backtest(ticker: str, period: int = Query(2, ge=1, le=5)):
             benchmark_returns=bm_ret.iloc[-len(portfolio_df):],
         )
 
-        # Equity curve
+        # Equity curve — dates already YYYY-MM-DD strings from above
         eq = portfolio_df[["date", "portfolio_value", "action"]].copy()
-        eq["date"] = eq["date"].astype(str).str[:10]
         report["equity_curve"] = eq.tail(300).to_dict(orient="records")
         report["ticker"] = ticker
 

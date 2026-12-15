@@ -18,8 +18,14 @@ const fmtNum = (v, d = 3) => v != null ? Number(v).toFixed(d) : '—'
 
 const fmtXDate = (d) => {
   if (!d) return ''
-  const dt = new Date(d + 'T00:00:00')
-  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+  // Handle both "2026-12-15" and "2026-12-15T00:00:00" and integers
+  const s = String(d)
+  // Extract YYYY-MM-DD portion regardless of what comes after
+  const match = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!match) return s
+  const [, yr, mo, dy] = match
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+  return `${dy} ${months[parseInt(mo, 10) - 1]}`
 }
 
 const CustomTooltip = ({ active, payload, label }) => {

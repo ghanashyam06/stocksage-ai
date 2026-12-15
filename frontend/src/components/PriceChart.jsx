@@ -29,9 +29,12 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 const fmtXDate = (d) => {
   if (!d) return ''
-  // d is YYYY-MM-DD string
-  const dt = new Date(d + 'T00:00:00')
-  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+  const s = String(d)
+  const match = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!match) return s
+  const [, , mo, dy] = match
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+  return `${dy} ${months[parseInt(mo, 10) - 1]}`
 }
 
 export default function PriceChart({ data, height = 320 }) {
