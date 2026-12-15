@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    @apply bg-gray-950 text-gray-100 font-sans antialiased;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-gray-900;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gray-700 rounded;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-gray-900 border border-gray-800 rounded-xl p-5;
+  }
+  .badge-buy {
+    @apply inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30;
+  }
+  .badge-sell {
+    @apply inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-semibold bg-red-500/20 text-red-400 border border-red-500/30;
+  }
+  .badge-hold {
+    @apply inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30;
+  }
+  .metric-card {
+    @apply card flex flex-col gap-1;
+  }
+  .metric-label {
+    @apply text-xs text-gray-400 uppercase tracking-wide;
+  }
+  .metric-value {
+    @apply text-2xl font-bold font-mono;
+  }
+}

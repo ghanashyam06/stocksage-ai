@@ -1,0 +1,29 @@
+# ── Secrets (NEVER commit these) ─────────────────────────────
+backend/.env
+.env
+*.env
+
+# ── Python ───────────────────────────────────────────────────
+backend/venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/**/*.pyo
+*.pyc
+*.pyo
+__pycache__/
+
+# ── Saved ML models (large binary files) ─────────────────────
+backend/saved_models/
+
+# ── Node / Frontend ───────────────────────────────────────────
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# ── Misc ─────────────────────────────────────────────────────
+.DS_Store
+*.log
+*.swp
+.idea/
+.vscode/
