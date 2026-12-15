@@ -1,74 +1,53 @@
 import { useState } from 'react'
-import { Loader2, BarChart2, TrendingUp, TrendingDown } from 'lucide-react'
+import { Loader2, BarChart2, TrendingUp, TrendingDown, Info } from 'lucide-react'
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, ReferenceLine,
+  ResponsiveContainer, ReferenceLine, Legend,
 } from 'recharts'
 import { runBacktest } from '../utils/api'
-import { fmtPct, fmtNum, fmtDate, fmtPrice } from '../utils/format'
 
-function MetricGrid({ data }) {
-  const f = data.financial
-  const c = data.classification
+const fmtINR = (v) => v != null
+  ? `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+  : '—'
 
-  const finMetrics = [
-    { label: 'Cumulative Return', value: fmtPct(f.cumulative_return_pct), positive: f.cumulative_return_pct > 0 },
-    { label: 'Sharpe Ratio',      value: fmtNum(f.sharpe_ratio, 3), positive: f.sharpe_ratio > 1 },
-    { label: 'Sortino Ratio',     value: fmtNum(f.sortino_ratio, 3), positive: f.sortino_ratio > 1 },
-    { label: 'Max Drawdown',      value: fmtPct(f.max_drawdown_pct), positive: false },
-    { label: 'Win Rate',          value: fmtPct(f.win_rate_pct), positive: f.win_rate_pct > 50 },
-    { label: 'Profit Factor',     value: fmtNum(f.profit_factor, 3), positive: f.profit_factor > 1 },
-    { label: 'Annualised Vol',    value: fmtPct(f.annualised_volatility_pct) },
-    { label: 'Final Value',       value: fmtPrice(f.final_portfolio_value), positive: true },
-  ]
+const fmtPct = (v, d = 2) => v != null
+  ? `${v > 0 ? '+' : ''}${Number(v).toFixed(d)}%`
+  : '—'
 
+const fmtNum = (v, d = 3) => v != null ? Number(v).toFixed(d) : '—'
+
+const fmtXDate = (d) => {
+  if (!d) return ''
+  const dt = new Date(d + 'T00:00:00')
+  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+}
+
+const CustomTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null
   return (
-    <div className="space-y-4">
-      <h3 className="text-sm font-semibold text-gray-300">Financial Metrics</h3>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {finMetrics.map(({ label, value, positive }) => (
-          <div key={label} className="metric-card">
-            <div className="metric-label">{label}</div>
-            <div className={`metric-value text-lg ${positive === true ? 'text-emerald-400' : positive === false ? 'text-red-400' : 'text-white'}`}>
-              {value}
-            </div>
-          </div>
-        ))}
+    <div className="bg-gray-900 border border-gray-700 rounded-xl p-3 text-xs shadow-xl min-w-[160px]">
+      <p className="text-gray-400 mb-2">{fmtXDate(label)}</p>
+      {payload.map((p) => (
+        <div key={p.name} className="flex justify-between gap-4">
+          <span style={{ color: p.color }}>{p.name}</span>
+          <span className="font-mono font-semibold">{fmtINR(p.value)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function MetricCard({ label, value, positive, note }) {
+  return (
+    <div className="card">
+      <div className="text-xs text-gray-400 uppercase tracking-wide mb-1">{label}</div>
+      <div className={`text-2xl font-bold font-mono ${
+        positive === true ? 'text-emerald-400'
+        : positive === false ? 'text-red-400'
+        : 'text-white'}`}>
+        {value}
       </div>
-
-      {c && (
-        <>
-          <h3 className="text-sm font-semibold text-gray-300 mt-4">Classification Metrics</h3>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            {Object.entries(c).map(([k, v]) => (
-              <div key={k} className="metric-card">
-                <div className="metric-label">{k.replace(/_/g, ' ')}</div>
-                <div className={`metric-value text-lg ${v > 0.58 ? 'text-emerald-400' : 'text-white'}`}>
-                  {(v * 100).toFixed(1)}%
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      {data.benchmark && (
-        <>
-          <h3 className="text-sm font-semibold text-gray-300 mt-4">vs NIFTY 50 (Benchmark)</h3>
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { label: 'Benchmark Return', value: fmtPct(data.benchmark.cumulative_return_pct) },
-              { label: 'Benchmark Sharpe', value: fmtNum(data.benchmark.sharpe_ratio, 3) },
-              { label: 'Benchmark MDD',    value: fmtPct(data.benchmark.max_drawdown_pct) },
-            ].map(({ label, value }) => (
-              <div key={label} className="metric-card opacity-70">
-                <div className="metric-label">{label}</div>
-                <div className="metric-value text-lg text-gray-300">{value}</div>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+      {note && <div className="text-xs text-gray-600 mt-1">{note}</div>}
     </div>
   )
 }
@@ -78,129 +57,170 @@ export default function Backtest() {
   const [period, setPeriod] = useState(2)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error,  setError]  = useState('')
 
   const run = async () => {
     setLoading(true)
     setError('')
+    setResult(null)
     try {
-      const { data } = await runBacktest(ticker, period)
+      const { data } = await runBacktest(ticker.trim().toUpperCase(), period)
       setResult(data)
     } catch (e) {
-      setError(e.response?.data?.detail || 'Backtest failed.')
+      const msg = e.response?.data?.detail || e.message || 'Backtest failed.'
+      setError(msg.includes('train') || msg.includes('loaded')
+        ? `Models not trained yet for ${ticker}. Go to Predict → search the stock → click "Train Now" first.`
+        : msg)
     } finally {
       setLoading(false)
     }
   }
 
-  const equityCurve = result?.equity_curve || []
+  const f = result?.financial || {}
+  const c = result?.classification || {}
+  const b = result?.benchmark || {}
+  const eq = result?.equity_curve || []
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-white mb-1">Backtest</h1>
-        <p className="text-gray-400 text-sm">
-          Walk-forward simulation: train → validate → out-of-sample test. No look-ahead.
+        <h1 className="text-2xl font-bold text-white mb-1">Backtest</h1>
+        <p className="text-gray-400">
+          Walk-forward simulation: trains on historical data, validates, then tests on out-of-sample period. No look-ahead.
         </p>
       </div>
 
       {/* Config */}
       <div className="card flex flex-wrap gap-4 items-end">
-        <div className="flex-1 min-w-36">
-          <label className="text-xs text-gray-400 mb-1 block">Ticker (e.g. TCS.NS)</label>
+        <div className="flex-1 min-w-44">
+          <label className="text-xs text-gray-400 mb-1.5 block font-medium uppercase tracking-wide">
+            Ticker (NSE or BSE)
+          </label>
           <input
             value={ticker}
             onChange={(e) => setTicker(e.target.value.toUpperCase())}
-            className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm text-white focus:outline-none focus:border-brand-500"
+            placeholder="e.g. TCS.NS or TCS.BO"
+            className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg text-sm text-white focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30"
           />
+          <div className="text-xs text-gray-600 mt-1">
+            Use .NS for NSE · .BO for BSE
+          </div>
         </div>
         <div>
-          <label className="text-xs text-gray-400 mb-1 block">Period (years)</label>
-          <select
-            value={period}
-            onChange={(e) => setPeriod(Number(e.target.value))}
-            className="px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm text-white focus:outline-none"
-          >
+          <label className="text-xs text-gray-400 mb-1.5 block font-medium uppercase tracking-wide">
+            Period
+          </label>
+          <select value={period} onChange={(e) => setPeriod(Number(e.target.value))}
+            className="px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg text-sm text-white focus:outline-none">
             <option value={1}>1 year</option>
             <option value={2}>2 years</option>
             <option value={3}>3 years</option>
           </select>
         </div>
-        <button
-          onClick={run}
-          disabled={loading}
-          className="flex items-center gap-2 px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
-        >
-          {loading ? <Loader2 size={14} className="animate-spin" /> : <BarChart2 size={14} />}
+        <button onClick={run} disabled={loading}
+          className="flex items-center gap-2 px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 shadow-lg">
+          {loading ? <Loader2 size={15} className="animate-spin" /> : <BarChart2 size={15} />}
           Run Backtest
         </button>
       </div>
 
+      {/* Error */}
       {error && (
-        <div className="p-3 bg-red-900/20 border border-red-700/40 rounded-lg text-red-400 text-sm">
+        <div className="p-4 bg-red-900/20 border border-red-700/40 rounded-xl text-red-400 text-sm">
           {error}
         </div>
       )}
 
+      {/* Loading */}
       {loading && (
-        <div className="flex items-center justify-center h-40 text-gray-500">
-          <Loader2 className="animate-spin mr-2" size={20} />
-          Running walk-forward backtest…
+        <div className="card flex items-center justify-center h-48 gap-3 text-gray-400">
+          <Loader2 className="animate-spin" size={22} />
+          <span>Running vectorised backtest on {ticker}…</span>
         </div>
       )}
 
       {result && !loading && (
         <>
-          {/* Equity curve */}
-          {equityCurve.length > 0 && (
+          {/* Equity curve — tall */}
+          {eq.length > 0 && (
             <div className="card">
-              <div className="text-sm font-medium text-gray-300 mb-3">Equity Curve</div>
-              <div className="h-64">
+              <div className="text-base font-semibold text-gray-200 mb-1">Portfolio Equity Curve</div>
+              <div className="text-xs text-gray-500 mb-4">
+                {ticker} · Starting capital ₹1,00,000 · 0.1% transaction cost per trade
+              </div>
+              <div style={{ height: 360 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={equityCurve} margin={{ top: 5, right: 10, bottom: 5, left: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
-                    <XAxis
-                      dataKey="date"
-                      tickFormatter={(v) => {
-                        const d = new Date(v)
-                        return `${d.getMonth() + 1}/${d.getFullYear().toString().slice(2)}`
-                      }}
-                      tick={{ fontSize: 10, fill: '#6b7280' }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis
-                      tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
-                      tick={{ fontSize: 10, fill: '#6b7280' }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <Tooltip
-                      formatter={(v) => [fmtPrice(v), 'Portfolio']}
-                      contentStyle={{ background: '#111827', border: '1px solid #374151', borderRadius: 8 }}
-                      labelStyle={{ color: '#9ca3af', fontSize: 11 }}
-                    />
-                    <ReferenceLine y={100000} stroke="#374151" strokeDasharray="4 4" />
-                    <Line
-                      type="monotone"
-                      dataKey="portfolio_value"
-                      stroke="#3b82f6"
-                      strokeWidth={2}
-                      dot={false}
-                    />
+                  <LineChart data={eq} margin={{ top: 8, right: 20, bottom: 8, left: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
+                    <XAxis dataKey="date" tickFormatter={fmtXDate}
+                      tick={{ fontSize: 11, fill: '#9ca3af' }}
+                      tickLine={false} axisLine={false} interval={Math.floor(eq.length / 8)} />
+                    <YAxis tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
+                      tick={{ fontSize: 11, fill: '#9ca3af' }}
+                      tickLine={false} axisLine={false} width={56} />
+                    <Tooltip content={<CustomTooltip />} />
+                    <ReferenceLine y={100000} stroke="#374151" strokeDasharray="4 4"
+                      label={{ value: 'Start', fill: '#6b7280', fontSize: 10, position: 'insideTopLeft' }} />
+                    <Line type="monotone" dataKey="portfolio_value" name="Portfolio"
+                      stroke="#3b82f6" strokeWidth={2.5} dot={false}
+                      activeDot={{ r: 5, fill: '#3b82f6', stroke: '#fff', strokeWidth: 2 }} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
             </div>
           )}
 
-          {/* Metrics */}
-          <div className="card">
-            <MetricGrid data={result} />
+          {/* Financial metrics */}
+          <div>
+            <div className="text-sm font-semibold text-gray-300 mb-3 uppercase tracking-wide">Financial Performance</div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <MetricCard label="Cumulative Return" value={fmtPct(f.cumulative_return_pct)}
+                positive={f.cumulative_return_pct > 0}
+                note={b.cumulative_return_pct != null ? `Benchmark: ${fmtPct(b.cumulative_return_pct)}` : null} />
+              <MetricCard label="Sharpe Ratio" value={fmtNum(f.sharpe_ratio)}
+                positive={f.sharpe_ratio > 1}
+                note={b.sharpe_ratio != null ? `Benchmark: ${fmtNum(b.sharpe_ratio)}` : null} />
+              <MetricCard label="Sortino Ratio" value={fmtNum(f.sortino_ratio)}
+                positive={f.sortino_ratio > 1} note="Downside-adjusted" />
+              <MetricCard label="Max Drawdown" value={fmtPct(f.max_drawdown_pct)}
+                positive={false}
+                note={b.max_drawdown_pct != null ? `Benchmark: ${fmtPct(b.max_drawdown_pct)}` : null} />
+              <MetricCard label="Win Rate" value={fmtPct(f.win_rate_pct)}
+                positive={f.win_rate_pct > 50} note="Profitable days" />
+              <MetricCard label="Profit Factor" value={fmtNum(f.profit_factor)}
+                positive={f.profit_factor > 1} note="Gross profit / loss" />
+              <MetricCard label="Annual Volatility" value={fmtPct(f.annualised_volatility_pct)}
+                note="Lower = more stable" />
+              <MetricCard label="Final Value" value={fmtINR(f.final_portfolio_value)}
+                positive={f.final_portfolio_value > 100000}
+                note={`From ${fmtINR(f.initial_capital)}`} />
+            </div>
           </div>
 
+          {/* ML classification metrics */}
+          {Object.keys(c).length > 0 && (
+            <div>
+              <div className="text-sm font-semibold text-gray-300 mb-3 uppercase tracking-wide">
+                Classification Metrics (BUY/HOLD/SELL accuracy)
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                {Object.entries(c).map(([k, v]) => (
+                  <MetricCard key={k}
+                    label={k.replace(/_/g, ' ')}
+                    value={`${(v * 100).toFixed(1)}%`}
+                    positive={v > 0.55} />
+                ))}
+              </div>
+              <div className="mt-3 p-3 bg-gray-800/40 rounded-lg text-xs text-gray-500">
+                <strong className="text-gray-400">What this means:</strong> The model predicted the correct direction
+                (BUY/HOLD/SELL) {((c.directional_accuracy || 0) * 100).toFixed(1)}% of the time on out-of-sample data.
+                ~58% directional accuracy is the target from the paper (Table V). Random chance is ~33% for a 3-class problem.
+              </div>
+            </div>
+          )}
+
           <p className="text-xs text-gray-600 text-center">
-            Results are from a simulated backtest at 0.1% transaction cost. Past performance does not guarantee future results.
+            Simulated backtest · 0.1% transaction cost · Past performance ≠ future results
           </p>
         </>
       )}

@@ -6,6 +6,7 @@ const api = axios.create({ baseURL: BASE })
 
 export const predict        = (ticker)                => api.get(`/predict/${ticker}`)
 export const predictBatch   = (tickers)               => api.get(`/predict/batch?tickers=${tickers.join(',')}`)
+export const getLiveQuote   = (ticker)                => api.get(`/quote/${ticker}`)
 export const getOHLCV       = (ticker, period = 1)    => api.get(`/stocks/ohlcv/${ticker}?period=${period}`)
 export const getStockInfo   = (ticker)                => api.get(`/stocks/info/${ticker}`)
 export const searchStock    = (q)                     => api.get(`/stocks/search?q=${q}`)

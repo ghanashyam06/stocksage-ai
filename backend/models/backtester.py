@@ -111,12 +111,12 @@ def win_rate(equity_curve: pd.Series) -> float:
 
 
 def profit_factor(equity_curve: pd.Series) -> float:
-    """Gross profit / gross loss."""
+    """Gross profit / gross loss. Capped at 99 to stay JSON-safe."""
     daily_ret = equity_curve.pct_change().dropna()
     gains = daily_ret[daily_ret > 0].sum()
     losses = abs(daily_ret[daily_ret < 0].sum())
     if losses == 0:
-        return float("inf")
+        return 99.0  # very profitable — cap instead of inf
     return float(gains / losses)
 
 
@@ -155,6 +155,19 @@ def classification_metrics(
     }
 
 
+def _safe(v):
+    """Replace nan/inf with 0.0 so JSON serialisation never fails."""
+    if v is None:
+        return None
+    try:
+        f = float(v)
+        if f != f or f == float('inf') or f == float('-inf'):
+            return 0.0
+        return f
+    except (TypeError, ValueError):
+        return v
+
+
 # ── Full evaluation report ────────────────────────────────────────────────────
 
 def evaluate(
@@ -169,15 +182,15 @@ def evaluate(
 
     report = {
         "financial": {
-            "cumulative_return_pct": round(cumulative_return(equity) * 100, 2),
-            "sharpe_ratio": round(sharpe_ratio(returns), 3),
-            "sortino_ratio": round(sortino_ratio(returns), 3),
-            "max_drawdown_pct": round(max_drawdown(equity) * 100, 2),
-            "win_rate_pct": round(win_rate(equity) * 100, 2),
-            "profit_factor": round(profit_factor(equity), 3),
-            "annualised_volatility_pct": round(annualised_volatility(returns) * 100, 2),
-            "final_portfolio_value": round(float(equity.iloc[-1]), 2),
-            "initial_capital": initial_capital,
+            "cumulative_return_pct": _safe(round(cumulative_return(equity) * 100, 2)),
+            "sharpe_ratio":          _safe(round(sharpe_ratio(returns), 3)),
+            "sortino_ratio":         _safe(round(sortino_ratio(returns), 3)),
+            "max_drawdown_pct":      _safe(round(max_drawdown(equity) * 100, 2)),
+            "win_rate_pct":          _safe(round(win_rate(equity) * 100, 2)),
+            "profit_factor":         _safe(round(profit_factor(equity), 3)),
+            "annualised_volatility_pct": _safe(round(annualised_volatility(returns) * 100, 2)),
+            "final_portfolio_value": _safe(round(float(equity.iloc[-1]), 2)),
+            "initial_capital":       initial_capital,
         }
     }
 
