@@ -2,7 +2,6 @@
 
 **Multi-Agent Meta-Ensemble Framework for Stock Trading Using Decoupled Trend and Historical Analysis**
 
-Based on the IEEE paper by S. Lingaiah, Kodekandla Ghanashyam, Mamidi Rajashekar Harshit, Bhukya Nagaraju — MLR Institute of Technology, Hyderabad.
 
 ---
 
