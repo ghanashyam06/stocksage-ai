@@ -3,6 +3,7 @@ StockSage AI — FastAPI application entry point.
 """
 import logging
 import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -12,14 +13,29 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
+logger = logging.getLogger(__name__)
 
-# In production set ALLOWED_ORIGINS="https://your-app.vercel.app" in env vars
+# CORS — set ALLOWED_ORIGINS env var in Render dashboard
+# e.g. "https://stocksage-frontend.onrender.com"
+# Leave blank in dev to allow all origins.
 _origins_env = os.getenv("ALLOWED_ORIGINS", "")
 ALLOWED_ORIGINS = (
     [o.strip() for o in _origins_env.split(",") if o.strip()]
     if _origins_env
-    else ["*"]   # dev: allow all
+    else ["*"]
 )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Log startup info so Render logs confirm the service is live."""
+    env  = os.getenv("ENVIRONMENT", "development")
+    mdir = os.getenv("MODEL_DIR", "./saved_models")
+    logger.info(f"StockSage AI starting — env={env} model_dir={mdir} cors={ALLOWED_ORIGINS}")
+    os.makedirs(mdir, exist_ok=True)
+    yield
+    logger.info("StockSage AI shutting down.")
+
 
 app = FastAPI(
     title="StockSage AI",
@@ -30,6 +46,7 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/api/docs",
     redoc_url="/api/redoc",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -50,4 +67,5 @@ def root():
         "version": "1.0.0",
         "docs": "/api/docs",
         "environment": os.getenv("ENVIRONMENT", "development"),
+        "status": "running",
     }

@@ -26,7 +26,11 @@ from agents.meta_model import MetaModelGBT
 
 logger = logging.getLogger(__name__)
 
-MODEL_DIR = os.path.join(os.path.dirname(__file__), "..", "saved_models")
+# On Render, models are stored on a persistent disk mounted at /opt/render/project/src/saved_models
+# Locally, they go into backend/saved_models
+# The env var MODEL_DIR overrides both
+_default_model_dir = os.path.join(os.path.dirname(__file__), "..", "saved_models")
+MODEL_DIR = os.getenv("MODEL_DIR", _default_model_dir)
 os.makedirs(MODEL_DIR, exist_ok=True)
 
 
