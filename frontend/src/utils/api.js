@@ -1,7 +1,12 @@
 import axios from 'axios'
 
-const BASE = '/api'
-const api  = axios.create({ baseURL: BASE })
+// In production (Vercel), set VITE_API_URL=https://stocksage-backend.onrender.com
+// In development, Vite proxies /api → localhost:8000 via vite.config.js
+const BASE = import.meta.env.VITE_API_URL
+  ? import.meta.env.VITE_API_URL + '/api'
+  : '/api'
+
+const api = axios.create({ baseURL: BASE })
 
 export const predict         = (ticker)               => api.get(`/predict/${ticker}`)
 export const predictBatch    = (tickers)              => api.get(`/predict/batch?tickers=${tickers.join(',')}`)
