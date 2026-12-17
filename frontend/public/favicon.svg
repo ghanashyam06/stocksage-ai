@@ -1,4 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#2563eb"/>
-  <polyline points="4,22 10,14 16,18 22,8 28,12" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Background: rounded square with gradient -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background rounded square -->
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+
+  <!-- Subtle inner border glow -->
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="white" stroke-opacity="0.08" stroke-width="1"/>
+
+  <!-- Stock chart candlestick bars (left side, small) -->
+  <!-- Bar 1 (red/down) -->
+  <rect x="8" y="20" width="3" height="10" rx="1" fill="#f87171" opacity="0.9"/>
+  <line x1="9.5" y1="18" x2="9.5" y2="20" stroke="#f87171" stroke-width="1" stroke-opacity="0.9"/>
+  <line x1="9.5" y1="30" x2="9.5" y2="33" stroke="#f87171" stroke-width="1" stroke-opacity="0.9"/>
+
+  <!-- Bar 2 (green/up) -->
+  <rect x="13" y="16" width="3" height="12" rx="1" fill="#34d399" opacity="0.9"/>
+  <line x1="14.5" y1="13" x2="14.5" y2="16" stroke="#34d399" stroke-width="1" stroke-opacity="0.9"/>
+  <line x1="14.5" y1="28" x2="14.5" y2="31" stroke="#34d399" stroke-width="1" stroke-opacity="0.9"/>
+
+  <!-- Bar 3 (green/up) -->
+  <rect x="18" y="12" width="3" height="14" rx="1" fill="#34d399" opacity="0.9"/>
+  <line x1="19.5" y1="9" x2="19.5" y2="12" stroke="#34d399" stroke-width="1" stroke-opacity="0.9"/>
+  <line x1="19.5" y1="26" x2="19.5" y2="29" stroke="#34d399" stroke-width="1" stroke-opacity="0.9"/>
+
+  <!-- Upward trend line through bars -->
+  <polyline
+    points="9,30 14,24 19,18"
+    stroke="#facc15" stroke-width="1.2" stroke-linecap="round"
+    stroke-linejoin="round" fill="none" opacity="0.7"
+  />
+
+  <!-- Divider line -->
+  <line x1="27" y1="10" x2="27" y2="54" stroke="white" stroke-opacity="0.12" stroke-width="0.8"/>
+
+  <!-- "SA" text — bold, prominent -->
+  <text
+    x="45" y="34"
+    font-family="'Arial Black', 'Arial', sans-serif"
+    font-size="22"
+    font-weight="900"
+    fill="white"
+    text-anchor="middle"
+    dominant-baseline="middle"
+    letter-spacing="-1"
+  >SA</text>
+
+  <!-- "StockSage" tiny label below SA -->
+  <text
+    x="45" y="47"
+    font-family="'Arial', sans-serif"
+    font-size="6.5"
+    font-weight="600"
+    fill="#93c5fd"
+    text-anchor="middle"
+    dominant-baseline="middle"
+    letter-spacing="0.5"
+  >STOCKSAGE</text>
+
+  <!-- Small triangle up-arrow accent above SA -->
+  <polygon points="45,10 40,16 50,16" fill="#34d399" opacity="0.9"/>
+  <polygon points="45,10 40,16 50,16" fill="none" stroke="#6ee7b7" stroke-width="0.5" opacity="0.5"/>
 </svg>

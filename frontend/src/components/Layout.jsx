@@ -16,9 +16,7 @@ export default function Layout() {
       <aside className="hidden md:flex flex-col w-56 bg-gray-900 border-r border-gray-800 p-4 gap-1 fixed h-full z-10">
         {/* Logo */}
         <div className="mb-6 flex items-center gap-2 px-2 pt-2">
-          <div className="w-8 h-8 bg-brand-600 rounded-lg flex items-center justify-center">
-            <TrendingUp size={18} className="text-white" />
-          </div>
+          <img src="/favicon.svg" alt="StockSage AI" className="w-9 h-9 rounded-lg" />
           <div>
             <div className="font-bold text-white text-sm leading-tight">StockSage</div>
             <div className="text-xs text-gray-400">AI Trading Signals</div>
@@ -53,9 +51,7 @@ export default function Layout() {
       {/* Mobile header */}
       <header className="md:hidden fixed top-0 left-0 right-0 bg-gray-900 border-b border-gray-800 z-10 flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 bg-brand-600 rounded-lg flex items-center justify-center">
-            <TrendingUp size={14} className="text-white" />
-          </div>
+          <img src="/favicon.svg" alt="StockSage AI" className="w-7 h-7 rounded-lg" />
           <span className="font-bold text-white">StockSage AI</span>
         </div>
       </header>
