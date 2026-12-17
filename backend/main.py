@@ -52,32 +52,48 @@ AUTO_TRAIN_TICKERS = [t.strip() for t in _auto_train_env.split(",") if t.strip()
 
 def _auto_train_worker():
     """
-    Background thread: trains models for any ticker that has no saved files.
-    Runs after app startup so the web server is already accepting requests.
+    Background thread: for each default ticker —
+    1. Try to restore from Supabase (instant, no retraining needed)
+    2. If not in Supabase, train fresh and upload to Supabase
     """
     from models.pipeline import StockSagePipeline
     from utils.database import save_training_result
+    from utils.model_store import models_in_db, download_models
 
     logger.info(f"Auto-train worker started for {len(AUTO_TRAIN_TICKERS)} tickers")
 
     for ticker in AUTO_TRAIN_TICKERS:
         try:
             p = StockSagePipeline(ticker, force_retrain=False)
+
+            # Case 1: models already on disk (same container run)
             if p._models_exist():
-                logger.info(f"Auto-train: {ticker} — models already exist, skipping")
+                logger.info(f"Auto-train: {ticker} — on disk, loading")
+                p.load()
+                from api.routes import _pipelines
+                _pipelines[ticker] = p
                 continue
 
-            logger.info(f"Auto-train: {ticker} — training…")
+            # Case 2: models in Supabase — restore instantly
+            if models_in_db(ticker):
+                logger.info(f"Auto-train: {ticker} — restoring from Supabase…")
+                if download_models(ticker) and p._models_exist():
+                    p.load()
+                    from api.routes import _pipelines
+                    _pipelines[ticker] = p
+                    logger.info(f"Auto-train: {ticker} — restored from Supabase ✓")
+                    continue
+
+            # Case 3: not anywhere — train from scratch
+            logger.info(f"Auto-train: {ticker} — training from scratch…")
             p.load_data()
             p.engineer_features()
-            metrics = p.train()
+            metrics = p.train()   # train() now uploads to Supabase automatically
 
-            # Cache in memory so first predict call is instant
             from api.routes import _pipelines
             _pipelines[ticker] = p
-
             save_training_result(ticker, metrics)
-            logger.info(f"Auto-train: {ticker} — done  {metrics}")
+            logger.info(f"Auto-train: {ticker} — trained & uploaded ✓  {metrics}")
 
         except Exception as e:
             logger.error(f"Auto-train: {ticker} — FAILED: {e}", exc_info=False)
