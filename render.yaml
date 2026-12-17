@@ -16,8 +16,4 @@ services:
       - key: ENVIRONMENT
         value: production
       - key: MODEL_DIR
-        value: /var/data/saved_models
-    disk:
-      name: saved-models
-      mountPath: /var/data/saved_models
-      sizeGB: 1
+        value: /opt/render/project/src/backend/saved_models
