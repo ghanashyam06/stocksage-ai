@@ -480,11 +480,152 @@ bullet("HOLD  otherwise (dead band — no trade)")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 5. TOOLS, APIs, AND DATA SOURCES
+# 5. COMPLETE TECH STACK
 # ══════════════════════════════════════════════════════════════════════════════
 
 page_break()
-h1("5. Tools, APIs, and Data Sources")
+h1("5. Complete Technology Stack")
+
+body(
+    "StockSage AI is built using a modern, open-source, full-stack architecture. The technology choices "
+    "were made to match the requirements described in the IEEE paper — PyTorch for the GRU neural networks, "
+    "XGBoost for the Meta-Model, yfinance for legitimate market data, and React for an interactive frontend. "
+    "The diagram below summarises the complete stack layer by layer."
+)
+
+h2("5.1  Full-Stack Architecture Overview")
+
+add_table(
+    ["Layer", "Technology", "Version", "Role in the System"],
+    [
+        ["Data Layer",          "Yahoo Finance (yfinance)",      "1.8.0",   "Primary market data source — NSE/BSE daily OHLCV, live intraday prices, company metadata"],
+        ["Data Layer",          "Supabase (PostgreSQL)",          "2.34",    "Relational database — stores predictions, watchlist, training history, backtest results"],
+        ["Data Processing",     "pandas",                         "3.1.2",   "Time-series DataFrames, rolling windows, feature computation, date alignment"],
+        ["Data Processing",     "NumPy",                          "2.5.5",   "Numerical arrays, matrix operations, sequence building for GRU input"],
+        ["Data Processing",     "SciPy",                          "1.18.1",  "Statistical functions used in volatility and risk metric calculations"],
+        ["Feature Engineering", "TA (ta-lib Python)",             "0.11.0",  "Technical indicators: RSI, MACD, Bollinger Bands, ATR, Stochastic, Williams %R, OBV"],
+        ["Feature Engineering", "scikit-learn RobustScaler",      "1.10.0",  "IQR-based feature normalisation — outlier-resistant scaling (Section IV-B of paper)"],
+        ["Model 1",             "PyTorch GRU",                    "2.15 CPU","Historical Analysis Agent — 2-layer GRU, 64 units, 180-day window"],
+        ["Model 2",             "PyTorch GRU",                    "2.15 CPU","Current Trend Agent — 1-layer GRU, 32 units, 10-day window"],
+        ["Model 3",             "XGBoost",                        "3.4.1",   "Meta-Model Fusion — gradient-boosted trees, 300 estimators, depth 4"],
+        ["Model Persistence",   "joblib + torch.save",            "1.6.0",   "Save/load trained model weights and scikit-learn scalers to disk"],
+        ["API Framework",       "FastAPI",                         "0.168.1", "REST API — 17 endpoints for predict, train, backtest, watchlist, search, live quote"],
+        ["Web Server",          "Uvicorn (ASGI)",                 "0.57.0",  "Runs the FastAPI application; supports async background training tasks"],
+        ["HTTP Client",         "httpx",                          "0.28.1",  "Async HTTP — used by supabase-py for all database API calls"],
+        ["Config",              "python-dotenv",                  "1.2.4",   "Loads Supabase credentials and environment variables from .env file"],
+        ["Frontend Framework",  "React",                          "18.2.0",  "Component-based UI — Dashboard, Predict, Backtest, Watchlist, How It Works pages"],
+        ["Build Tool",          "Vite",                           "5.4.21",  "Development server with HMR; production build with code splitting"],
+        ["Styling",             "Tailwind CSS",                   "3.4.0",   "Utility-first CSS — dark theme, responsive layout, custom brand colours"],
+        ["Charts",              "Recharts",                       "2.10.0",  "Price chart (Area + Bar), equity curve (Line), probability donut (Pie)"],
+        ["HTTP Client (FE)",    "Axios",                          "1.6.0",   "API calls from browser to FastAPI backend (/predict, /backtest, etc.)"],
+        ["Routing",             "React Router",                   "6.21.0",  "Client-side SPA navigation between pages"],
+        ["Icons",               "Lucide React",                   "0.363.0", "UI icons for navigation, action badges, status indicators"],
+        ["Runtime",             "Python",                         "3.12",    "Backend runtime — all ML models, API, and data processing"],
+        ["Runtime",             "Node.js",                        "20.x",    "Frontend build runtime — npm, Vite"],
+    ],
+    col_widths=[1.5, 1.8, 0.9, 3.3]
+)
+
+h2("5.2  Technology Stack Diagram")
+
+body(
+    "The following table shows how each technology connects within the system, from raw market data "
+    "through to the final BUY/HOLD/SELL signal displayed in the browser:"
+)
+
+add_table(
+    ["Layer", "Components", "Direction"],
+    [
+        ["📊 Data Sources",
+         "Yahoo Finance API (yfinance) → NSE/BSE OHLCV daily + live intraday\n"
+         "Supabase PostgreSQL → predictions, watchlist, history",
+         "↓ fetched by backend"],
+        ["⚙️  Feature Engineering",
+         "pandas DataFrames → log returns, rolling windows\n"
+         "scikit-learn RobustScaler → IQR normalisation\n"
+         "ta library → 15+ technical indicators (RSI, MACD, ATR, Stochastic…)",
+         "↓ two feature vectors H_t and C_t"],
+        ["🧠 AI Models",
+         "Model 1: PyTorch GRU (2-layer, 64u, 180d) → s_H, c_H\n"
+         "Model 2: PyTorch GRU (1-layer, 32u, 10d) → s_C, c_C\n"
+         "Model 3: XGBoost GBT (300 trees, depth 4) → P(BUY), P(HOLD), P(SELL)",
+         "↓ probability distribution"],
+        ["🛡️  Risk Layer",
+         "Position size limits + Volatility-scaled sizing + Drawdown circuit breaker",
+         "↓ final signal"],
+        ["🔌 Backend API",
+         "FastAPI (Python 3.12) + Uvicorn ASGI server\n"
+         "17 REST endpoints: /predict, /backtest, /watchlist, /quote, /train…\n"
+         "httpx + supabase-py for Supabase reads/writes",
+         "↓ JSON over HTTP"],
+        ["🖥️  Frontend",
+         "React 18 + Vite 5 + Tailwind CSS 3\n"
+         "Recharts (price chart, equity curve, donut chart)\n"
+         "Axios (API calls) + React Router (SPA navigation)\n"
+         "Lucide React (icons)",
+         "→ Browser at localhost:3000"],
+        ["💾 Database",
+         "Supabase (hosted PostgreSQL)\n"
+         "Tables: predictions, watchlist, training_history, backtest_results\n"
+         "Row-level security enabled; service role key for backend writes",
+         "↔ read/write"],
+    ],
+    col_widths=[1.5, 4.0, 2.0]
+)
+
+h2("5.3  Backend API Endpoints")
+
+body(
+    "FastAPI exposes 17 REST endpoints that the React frontend calls via Axios. All routes are "
+    "prefixed with /api:"
+)
+
+add_table(
+    ["Method", "Endpoint", "Description"],
+    [
+        ["GET",    "/api/health",                     "Health check — confirms backend is running"],
+        ["GET",    "/api/quote/{ticker}",              "Live intraday price from Yahoo Finance 5-min bars"],
+        ["GET",    "/api/predict/{ticker}",            "Full 3-model prediction: runs all 3 agents + meta-model, saves to Supabase"],
+        ["POST",   "/api/train",                       "Background training job: trains all 3 models for a ticker, saves to disk"],
+        ["GET",    "/api/train/status/{ticker}",       "Check whether saved model files exist for a ticker"],
+        ["GET",    "/api/backtest/{ticker}",           "Walk-forward backtest: batch GRU inference + XGBoost + portfolio simulation"],
+        ["GET",    "/api/stocks/search?q=",            "Search by company name or symbol with fuzzy matching"],
+        ["GET",    "/api/stocks/suggestions?q=",       "Fast typeahead — returns top 8 matches from NSE symbol table"],
+        ["GET",    "/api/stocks/ohlcv/{ticker}",       "OHLCV data for price chart (up to 500 candles)"],
+        ["GET",    "/api/stocks/info/{ticker}",        "Company metadata: name, sector, market cap, exchange"],
+        ["GET",    "/api/watchlist",                   "Fetch all stocks in the user's watchlist from Supabase"],
+        ["POST",   "/api/watchlist",                   "Add a ticker to the watchlist"],
+        ["DELETE", "/api/watchlist/{ticker}",          "Remove a ticker from the watchlist"],
+        ["GET",    "/api/history/{ticker}",            "Last N predictions for a ticker from Supabase"],
+        ["GET",    "/api/backtest-history/{ticker}",   "Past backtest runs for a ticker"],
+        ["GET",    "/api/stocks/default",              "Returns the 20-stock default NIFTY 50 watchlist"],
+        ["GET",    "/api/auto-train-status",           "Returns which tickers have trained models on disk"],
+    ],
+    col_widths=[0.7, 2.6, 4.2]
+)
+
+h2("5.4  Development Environment")
+
+add_table(
+    ["Tool", "Purpose"],
+    [
+        ["VS Code / Kiro IDE",         "Code editor with AI-assisted development"],
+        ["Git + GitHub",               "Version control — repository: github.com/ghanashyam06/stocksage-ai"],
+        ["Python 3.12 venv",           "Isolated Python environment for all backend dependencies"],
+        ["npm 10.x",                   "Node.js package manager for frontend dependencies"],
+        ["Supabase Dashboard",         "Database management, SQL editor, table viewer, RLS policy configuration"],
+        ["Postman / FastAPI Docs",     "API testing at http://localhost:8000/api/docs (auto-generated by FastAPI)"],
+    ],
+    col_widths=[2.2, 5.3]
+)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 6. TOOLS, APIs, AND DATA SOURCES
+# ══════════════════════════════════════════════════════════════════════════════
+
+page_break()
+h1("6. Tools, APIs, and Data Sources")
 
 h2("5.1  Data Source — Yahoo Finance via yfinance")
 
@@ -588,7 +729,7 @@ add_table(
 # ══════════════════════════════════════════════════════════════════════════════
 
 page_break()
-h1("6. Application Features")
+h1("7. Application Features")
 
 h2("6.1  Dashboard")
 bullet("Live watchlist showing BUY/HOLD/SELL signals for all 10 tracked NIFTY 50 stocks")
@@ -626,7 +767,7 @@ bullet("Key results from the IEEE paper with comparison tables")
 # 7. HOW TO READ THE CHARTS
 # ══════════════════════════════════════════════════════════════════════════════
 
-h1("7. How to Read the Charts")
+h1("8. How to Read the Charts")
 
 h2("7.1  Price History Chart (Predict Page)")
 
@@ -687,7 +828,7 @@ bullet("Flat sections = HOLD periods where no trades were executed (portfolio va
 # ══════════════════════════════════════════════════════════════════════════════
 
 page_break()
-h1("8. Key Results from the IEEE Paper")
+h1("9. Key Results from the IEEE Paper")
 
 body(
     "The following results are from the controlled walk-forward backtest described in the IEEE paper, "
@@ -754,7 +895,7 @@ add_table(
 # ══════════════════════════════════════════════════════════════════════════════
 
 page_break()
-h1("9. Understanding the Backtest Output (TCS.NS — 2 Year Period)")
+h1("10. Understanding the Backtest Output (TCS.NS — 2 Year Period)")
 
 body(
     "The following section provides a plain-English explanation of each metric shown in the backtest "
@@ -816,7 +957,7 @@ body(
 # ══════════════════════════════════════════════════════════════════════════════
 
 page_break()
-h1("10. Existing Solutions and Comparison")
+h1("11. Existing Solutions and Comparison")
 
 h2("10.1  Traditional Rule-Based Systems")
 
@@ -873,7 +1014,7 @@ numbered("Evaluation protocol: Prior work reports either ML metrics OR financial
 # ══════════════════════════════════════════════════════════════════════════════
 
 page_break()
-h1("11. Advantages of This Project")
+h1("12. Advantages of This Project")
 
 h2("11.1  Technical Advantages")
 
@@ -922,7 +1063,7 @@ bullet("Free data source — no paid API keys required; Yahoo Finance is free fo
 # ══════════════════════════════════════════════════════════════════════════════
 
 page_break()
-h1("12. Future Scope")
+h1("13. Future Scope")
 
 h2("12.1  Short-Term Improvements (Next 6 Months)")
 
@@ -973,7 +1114,7 @@ add_table(
 # ══════════════════════════════════════════════════════════════════════════════
 
 page_break()
-h1("13. NSE and BSE Support")
+h1("14. NSE and BSE Support")
 
 h2("13.1  Ticker Format")
 
@@ -1023,7 +1164,7 @@ add_table(
 # ══════════════════════════════════════════════════════════════════════════════
 
 page_break()
-h1("14. References")
+h1("15. References")
 
 body("[1] X. Qian, S. Chen, and Z. Sun, 'Sleipnir: Multi-agent based stock operator framework with interpretability,' IEEE Access, early access, 2026, doi: 10.1109/ACCESS.2026.3664216.")
 body("[2] S.-H. Kim and K.-H. Lee, 'Multi-asset multi-agent reinforcement learning for portfolio management,' IEEE Access, vol. 13, pp. 194456–194474, 2025.")
@@ -1047,7 +1188,7 @@ body("[16] FastAPI framework — https://fastapi.tiangolo.com (Sebastián Ramír
 # 15. DISCLAIMER
 # ══════════════════════════════════════════════════════════════════════════════
 
-h1("15. Disclaimer")
+h1("16. Disclaimer")
 
 body(
     "This system is built for educational and research purposes as a college major project, implementing "
