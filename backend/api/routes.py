@@ -39,30 +39,6 @@ def health():
     return {"status": "ok", "service": "StockSage AI"}
 
 
-@router.get("/auto-train-status")
-def auto_train_status():
-    """
-    Returns which tickers have trained models on disk.
-    Frontend uses this to show which stocks are ready vs still training.
-    """
-    from models.pipeline import MODEL_DIR
-    import glob
-
-    trained = set()
-    for f in glob.glob(os.path.join(MODEL_DIR, "*_meta_xgb.json")):
-        name = os.path.basename(f).replace("_meta_xgb.json", "")
-        ticker = name.replace("_", ".", 1)   # TCS_NS → TCS.NS
-        trained.add(ticker)
-
-    from main import AUTO_TRAIN_TICKERS
-    return {
-        "auto_train_tickers": AUTO_TRAIN_TICKERS,
-        "trained": sorted(trained),
-        "pending": [t for t in AUTO_TRAIN_TICKERS if t not in trained],
-        "all_ready": len(trained) >= len(AUTO_TRAIN_TICKERS),
-    }
-
-
 # ── Live quote (today's real-time price) ──────────────────────────────────────
 
 @router.get("/quote/{ticker:path}")

@@ -2,8 +2,6 @@
 backend/.env
 .env
 *.env
-frontend/.env
-frontend/.env.local
 
 # ── Python ───────────────────────────────────────────────────
 backend/venv/

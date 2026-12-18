@@ -26,11 +26,7 @@ from agents.meta_model import MetaModelGBT
 
 logger = logging.getLogger(__name__)
 
-# On Render, models are stored on a persistent disk mounted at /opt/render/project/src/saved_models
-# Locally, they go into backend/saved_models
-# The env var MODEL_DIR overrides both
-_default_model_dir = os.path.join(os.path.dirname(__file__), "..", "saved_models")
-MODEL_DIR = os.getenv("MODEL_DIR", _default_model_dir)
+MODEL_DIR = os.path.join(os.path.dirname(__file__), "..", "saved_models")
 os.makedirs(MODEL_DIR, exist_ok=True)
 
 
@@ -72,26 +68,6 @@ class StockSagePipeline:
             and os.path.exists(self._trend_path() + "_model.pt")
             and os.path.exists(self._meta_path() + "_xgb.json")
         )
-
-    def _try_restore_from_db(self) -> bool:
-        """Download model files from Supabase if available. Returns True on success."""
-        try:
-            from utils.model_store import download_models
-            ok = download_models(self.ticker)
-            if ok:
-                logger.info(f"Restored {self.ticker} models from Supabase")
-            return ok
-        except Exception as e:
-            logger.warning(f"Could not restore {self.ticker} from Supabase: {e}")
-            return False
-
-    def _upload_to_db(self):
-        """Upload model files to Supabase after training."""
-        try:
-            from utils.model_store import upload_models
-            upload_models(self.ticker)
-        except Exception as e:
-            logger.warning(f"Could not upload {self.ticker} to Supabase: {e}")
 
     # ── Data loading ──────────────────────────────────────────────────────────
 
@@ -146,13 +122,10 @@ class StockSagePipeline:
             regime_vol=regime_vol[-min_len:],
         )
 
-        # Save all models to disk
+        # Save all models
         self.hist_agent.save(self._hist_path())
         self.trend_agent.save(self._trend_path())
         self.meta_model.save(self._meta_path())
-
-        # Upload to Supabase so models survive container restarts
-        self._upload_to_db()
 
         return {
             "hist_final_val_acc": hist_history["val_acc"][-1],
@@ -325,24 +298,10 @@ class StockSagePipeline:
     # ── Ensure trained / loaded ───────────────────────────────────────────────
 
     def ensure_ready(self):
-        """
-        Load models if they exist on disk.
-        If not on disk, try to restore from Supabase (persists across restarts).
-        If not in Supabase either, train from scratch and upload to Supabase.
-        """
+        """Train if no saved models exist; load otherwise."""
         if self._models_exist() and not self.force_retrain:
             self.load()
-            return
-
-        # Try restoring from Supabase before retraining
-        if not self.force_retrain and self._try_restore_from_db():
-            if self._models_exist():
-                self.load()
-                return
-
-        # Full retrain
-        self.load_data()
-        self.engineer_features()
-        self.train()
-        # Upload freshly trained models to Supabase for future restarts
-        self._upload_to_db()
+        else:
+            self.load_data()
+            self.engineer_features()
+            self.train()
